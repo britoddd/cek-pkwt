@@ -9,10 +9,12 @@ import logging
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from report import link_sources, parse_hr_draft, parse_report, source_index
@@ -48,6 +50,8 @@ REGIONS = list(dict.fromkeys(
 ))
 # Each citation in a report links to the official document it comes from.
 SOURCES = source_index(CORPUS)
+# /api/dokumen passes these through, and only these, so it can never fetch an arbitrary address.
+SOURCE_URLS = {row["source_url"].strip() for row in CORPUS if row.get("source_url", "").strip()}
 
 UNAVAILABLE = "Layanan CekPKWT sedang tidak tersedia. Coba lagi beberapa saat lagi."
 DB_WAKING = ("Basis data regulasi sedang dibangunkan setelah lama tidak aktif. "
@@ -146,3 +150,40 @@ async def hr_draft(body: HrDraftIn):
     # or WhatsApp, so the draft lives in the user's account and nothing is sent for them.
     raw = await run_flow("hr", body.findings)
     return {"raw": raw, **parse_hr_draft(raw)}
+
+
+@app.get("/api/dokumen")
+async def dokumen(url: str):
+    """An official PDF from the corpus, shown in the browser instead of downloaded.
+
+    peraturan.bpk.go.id sends every PDF as an attachment, so "Teks resmi" links would save a file. This
+    streams the same file with an inline disposition. Only URLs listed in the corpus are fetched.
+    """
+    if url not in SOURCE_URLS:
+        raise HTTPException(404, "Dokumen tidak ditemukan.")
+    client = httpx.AsyncClient(timeout=30, follow_redirects=True)
+    try:
+        res = await client.send(client.build_request("GET", url), stream=True)
+    except httpx.HTTPError as exc:
+        await client.aclose()
+        log.error("Official document unreachable at %s: %r", url, exc)
+        raise HTTPException(503, "Situs sumber resmi tidak dapat dihubungi. Coba lagi nanti.") from exc
+    if res.is_error or "pdf" not in res.headers.get("content-type", ""):
+        await res.aclose()
+        await client.aclose()
+        log.error("Official document at %s returned %s %s", url, res.status_code, res.headers.get("content-type"))
+        raise HTTPException(503, "Dokumen resmi tidak tersedia saat ini. Coba lagi nanti.")
+
+    async def body():
+        try:
+            async for chunk in res.aiter_bytes():
+                yield chunk
+        finally:
+            await res.aclose()
+            await client.aclose()
+
+    name = unquote(url.rsplit("/", 1)[-1]) or "dokumen.pdf"
+    return StreamingResponse(body(), media_type="application/pdf", headers={
+        "Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "public, max-age=86400",
+    })
