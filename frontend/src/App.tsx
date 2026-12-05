@@ -67,8 +67,9 @@ export default function App() {
   // The chat page is a fixed-height window that scrolls inside; other pages scroll normally.
   return (
     <div className={route === '/tanya' ? 'app app-fixed' : 'app'}>
+      <a href="#isi" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('isi')?.focus() }}>Langsung ke isi</a>
       <Header route={route} hasReport={result !== null} />
-      <main>{page}</main>
+      <main id="isi" tabIndex={-1}>{page}</main>
       <Footer home={route === '/'} />
     </div>
   )
@@ -76,25 +77,17 @@ export default function App() {
 
 function Header({ route, hasReport }: { route: string; hasReport: boolean }) {
   const home = route === '/'
-  // Once the page scrolls, the header lifts into a floating island (wide screens; see index.css).
-  const [island, setIsland] = useState(false)
-  useEffect(() => {
-    const onScroll = () => setIsland(scrollY > 8)
-    onScroll()
-    addEventListener('scroll', onScroll, { passive: true })
-    return () => removeEventListener('scroll', onScroll)
-  }, [])
   const link = (path: string, label: string) => (
     <a href={`#${path}`} aria-current={route === path ? 'page' : undefined}>{label}</a>
   )
   return (
-    <header className={island ? 'site-header is-island' : 'site-header'}>
+    <header className="site-header">
       <div className="container">
         <a href="#/" className="brand" aria-label="CekPKWT, beranda">
           <img src={logo} alt="" width={139} height={32} />
         </a>
         <nav className="nav" aria-label="Utama">
-          {home && <><a href="#cara-kerja">Cara kerja</a><a href="#prinsip">Prinsip</a><a href="#batasan">Batasan</a></>}
+          {home && <><a href="#cara-kerja" className="nav-anchor">Cara kerja</a><a href="#prinsip" className="nav-anchor">Prinsip</a><a href="#batasan" className="nav-anchor">Batasan</a></>}
           {!home && link('/cek', 'Cek kontrak')}
           {hasReport && link('/laporan', 'Laporan')}
           {link('/tanya', 'Tanya aturan')}
@@ -111,8 +104,8 @@ function Footer({ home }: { home: boolean }) {
       {home && (
         <div className="footer-cta">
           <div className="container">
-            <h2>Kontrak kerja pertama? Cek dulu, baru tanda tangan.</h2>
-            <a href="#/cek" className="btn btn-highlight btn-lg">Tempel kontrakmu<Icon name="arrowRight" /></a>
+            <h2>Kontrak kerja pertama? <mark className="swipe swipe-static">Cek dulu</mark>, baru tanda tangan.</h2>
+            <a href="#/cek" className="btn btn-highlight btn-lg">Periksa kontrakmu<Icon name="arrowRight" /></a>
           </div>
         </div>
       )}

@@ -12,7 +12,7 @@ export default function Terms() {
         <p className="muted measure">Berlaku untuk web app CekPKWT dan tool CekPKWT di IBM Bob. Terakhir diperbarui 11 November 2026.</p>
       </div>
 
-      <div className="card card-raised stack-lg measure">
+      <div className="doc measure">
         <section className="stack-sm">
           <h2 className="card-title">Apa itu CekPKWT</h2>
           <p>CekPKWT memberi <strong>informasi hukum</strong>: membandingkan klausul kontrak PKWT dengan pasal dari basis regulasi resmi kami. CekPKWT <strong>bukan nasihat hukum</strong> dan bukan jasa advokat. CekPKWT tidak mewakili siapa pun dan tidak menilai apakah sebuah kontrak sah atau batal.</p>

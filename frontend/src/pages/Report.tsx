@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CheckResult, Finding, Severity } from '../api'
-import { CitedText, CopyButton, Disclaimer, EmptyState, Icon, Paragraphs, SeverityBadge, References, Steps, type IconName } from '../components'
+import { CitedText, ConfirmDialog, CopyButton, Disclaimer, EmptyState, Icon, Paragraphs, SeverityBadge, References, Steps, type IconName } from '../components'
 import { TTL_MINUTES } from '../storage'
 
 const LEVELS: { level: Severity; label: string; icon: IconName }[] = [
@@ -44,6 +44,7 @@ export default function Report({ result, onClear }: { result: CheckResult | null
   // Categories the reader has hidden (severity levels, 'ok', 'unchecked'). None hidden, i.e. every
   // checkbox ticked and every chip in colour, is the default and shows everything.
   const [hidden, setHidden] = useState<string[]>([])
+  const [confirming, setConfirming] = useState(false)
   if (!result) {
     return (
       <EmptyState title="Belum ada laporan">
@@ -56,10 +57,10 @@ export default function Report({ result, onClear }: { result: CheckResult | null
   const { report } = result
   const checkedAt = new Date(result.checkedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const header = (
-    <div className="row-between">
+    <div className="row-between" style={{ alignItems: 'center' }}>
       <div className="stack-sm" style={{ gap: 6 }}>
-        <p className="small muted">Diperiksa {checkedAt}</p>
         <h1 className="h1 balance" tabIndex={-1}>{report ? 'Laporan pemeriksaan kontrak' : 'Hasil pemeriksaan'}</h1>
+        <p className="small muted">Diperiksa {checkedAt}</p>
       </div>
       <a href="#/cek" className="btn btn-secondary no-print">Cek kontrak lain</a>
     </div>
@@ -113,38 +114,30 @@ export default function Report({ result, onClear }: { result: CheckResult | null
       <Steps current={2} />
       <section className="stack-lg" aria-label="Ringkasan">
         {header}
-        <div className="card report-summary stack-lg">
+        <div className="report-summary">
           <p className="summary-lead">
             {lead.split(/(\d+ potensi masalah)/i).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : <CitedText key={i} text={part} />))}
           </p>
+          {regime && <p className="summary-regime"><strong>Rezim aturan:</strong> {regime}</p>}
 
+          {/* How the checked clauses split by category: a bar sized by count, then one toggle per category
+              (see chipClick) that filters the report. */}
           {chips.length > 0 && (
-            <ul className="chips" aria-label="Saring laporan">
-              {chips.map((c) => (
-                <li key={c.key}>
-                  <button type="button" className={`badge badge-lg badge-btn ${c.cls}`} aria-pressed={shows(c.key)} onClick={() => chipClick(c.key)}>
-                    <Icon name={c.icon} size={16} />{c.count} {c.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="breakdown">
+              <div className="breakdown-bar" aria-hidden="true">
+                {chips.map((c) => <span key={c.key} data-key={c.key} className={shows(c.key) ? undefined : 'is-off'} style={{ flexGrow: c.count }} />)}
+              </div>
+              <ul className="breakdown-keys" aria-label="Saring laporan">
+                {chips.map((c) => (
+                  <li key={c.key}>
+                    <button type="button" className="breakdown-key" data-key={c.key} aria-pressed={shows(c.key)} onClick={() => chipClick(c.key)}>
+                      <Icon name={c.icon} size={16} /><strong>{c.count}</strong>{c.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-
-          <div className="summary-notes">
-            <details className="legend no-print">
-              <summary>Apa arti keparahan dan keyakinan?</summary>
-              <dl>
-                <dt>Keparahan tinggi</dt>
-                <dd>Berdampak langsung pada upah atau hak utama.</dd>
-                <dt>Keparahan sedang dan rendah</dt>
-                <dd>Dampaknya lebih kecil, tetapi tetap sebaiknya dikonfirmasi ke HR.</dd>
-                <dt>Keyakinan</dt>
-                <dd>Seberapa jelas dasarnya. Tinggi: klausul eksplisit dan pasalnya jelas. Sedang: perlu interpretasi. Rendah: klausulnya ambigu.</dd>
-              </dl>
-            </details>
-
-            {regime && <p className="summary-regime"><strong style={{ color: 'var(--color-text)' }}>Rezim aturan:</strong> {regime}</p>}
-          </div>
         </div>
       </section>
 
@@ -200,16 +193,6 @@ export default function Report({ result, onClear }: { result: CheckResult | null
             </section>
           )}
 
-          <section className="card-sunken stack-sm no-print" aria-labelledby="bantuan-title">
-            <h2 id="bantuan-title" className="card-title" style={{ fontSize: 15 }}>Masih ragu?</h2>
-            <p className="small muted">
-              <strong>Tanya AI soal aturan</strong> membuka chatbot AI yang menjawab dari basis regulasi CekPKWT. Chatbot ini tidak
-              menghubungkanmu ke LBH atau Disnaker, dan jawabannya bisa keliru. Untuk pendampingan, hubungi langsung LBH (Lembaga
-              Bantuan Hukum) atau Dinas Tenaga Kerja di kota tempatmu bekerja.
-            </p>
-            <a href="#/tanya" className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }}><Icon name="messageCircle" size={16} />Tanya AI soal aturan</a>
-          </section>
-
           <Disclaimer className="disclaimer" />
         </div>
 
@@ -218,13 +201,18 @@ export default function Report({ result, onClear }: { result: CheckResult | null
             {findings.length > 0 && <a href="#/email-hr" className="btn btn-highlight"><Icon name="mail" />Draf konfirmasi ke HR</a>}
             {questions.length > 0 && <CopyButton text={questionsText(questions)} label="Salin semua pertanyaan" className="btn btn-secondary" />}
             <button type="button" className="btn btn-secondary" onClick={() => print()}><Icon name="download" size={18} />Simpan sebagai PDF</button>
-            <a href="#/tanya" className="btn btn-secondary"><Icon name="messageCircle" size={18} />Tanya AI soal aturan</a>
             <p className="hint">
               Tersimpan sementara di browser ini, tidak di server kami, dan terhapus {TTL_MINUTES} menit setelah terakhir dibuka.{' '}
-              <button type="button" className="link-btn" onClick={() => confirm('Hapus laporan, draf email, dan percakapan Tanya aturan dari browser ini?') && onClear()}>
+              <button type="button" className="link-btn" onClick={() => setConfirming(true)}>
                 Hapus sekarang
               </button>
             </p>
+          </section>
+          {/* The chatbot gets its own card: the next step when a finding is unclear. */}
+          <section className="card-dark ask-card" aria-labelledby="bantuan-title">
+            <h2 id="bantuan-title" className="card-title panel-title">Masih ragu soal aturannya?</h2>
+            <p className="small">Tanyakan ke chatbot yang menjawab dari basis regulasi CekPKWT.</p>
+            <a href="#/tanya" className="btn btn-highlight"><Icon name="messageCircle" size={18} />Tanya AI soal aturan</a>
           </section>
           {/* The same filters as the summary chips, as checkboxes: ticked = shown. None ticked shows everything. */}
           {chips.length > 0 && (
@@ -243,8 +231,25 @@ export default function Report({ result, onClear }: { result: CheckResult | null
               )}
             </section>
           )}
+          <section className="card legend-card no-print" aria-label="Keterangan">
+            <details className="legend no-print">
+              <summary>Apa arti keparahan dan keyakinan?</summary>
+              <dl>
+                <dt>Keparahan tinggi</dt>
+                <dd>Berdampak langsung pada upah atau hak utama.</dd>
+                <dt>Keparahan sedang dan rendah</dt>
+                <dd>Dampaknya lebih kecil, tetapi tetap sebaiknya dikonfirmasi ke HR.</dd>
+                <dt>Keyakinan</dt>
+                <dd>Seberapa jelas dasarnya. Tinggi: klausul eksplisit dan pasalnya jelas. Sedang: perlu interpretasi. Rendah: klausulnya ambigu.</dd>
+              </dl>
+            </details>
+          </section>
         </aside>
       </div>
+      <ConfirmDialog open={confirming} title="Hapus data dari browser ini?" confirmLabel="Hapus sekarang"
+        onConfirm={onClear} onClose={() => setConfirming(false)}>
+        <p>Laporan, draf email, dan percakapan Tanya aturan dihapus dari browser ini. Tindakan ini tidak bisa dibatalkan.</p>
+      </ConfirmDialog>
     </div>
   )
 }

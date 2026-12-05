@@ -48,6 +48,11 @@ const UNAVAILABLE = 'Layanan CekPKWT sedang tidak tersedia. Coba lagi beberapa s
 // Empty = same domain, as in local dev where Vite forwards /api to the backend.
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
 
+// peraturan.bpk.go.id only offers its PDFs as downloads; the backend passes them through so they open in
+// the browser instead. Other sources already open in the browser.
+export const viewableUrl = (url: string) =>
+  url.startsWith('https://peraturan.bpk.go.id/Download/') ? `${API_BASE}/api/dokumen?url=${encodeURIComponent(url)}` : url
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   let res: Response
   try {
