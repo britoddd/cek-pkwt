@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Reference, Severity } from './api'
+import { viewableUrl, type Reference, type Severity } from './api'
 
 // Lucide icon paths (lucide.dev, ISC licence), inlined to avoid an icon dependency.
 const ICONS = {
@@ -79,7 +79,7 @@ function ReferenceRow({ r }: { r: Reference }) {
         {r.topic && <span className="ref-topic">{r.topic}</span>}
       </span>
       {r.url && (
-        <a className="ref-source" href={r.url} target="_blank" rel="noopener noreferrer">
+        <a className="ref-source" href={viewableUrl(r.url)} data-src={r.url} target="_blank" rel="noopener noreferrer">
           Teks resmi<Icon name="externalLink" size={16} />
           <span className="sr-only">: {name}</span>
         </a>
@@ -154,6 +154,38 @@ export function CitedText({ text }: { text: string }) {
 
 export function Paragraphs({ text }: { text: string }) {
   return <>{text.trim().split(/\n{2,}/).map((p, i) => <p key={i} className="pre-line"><CitedText text={p} /></p>)}</>
+}
+
+// A confirmation in the site's own style, built on <dialog>: focus is trapped and returned, and Esc closes it.
+// Clicking the dimmed backdrop cancels too.
+export function ConfirmDialog({ open, title, children, confirmLabel, onConfirm, onClose }: {
+  open: boolean
+  title: string
+  children: ReactNode
+  confirmLabel: string
+  onConfirm: () => void
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog ref={ref} className="dialog" aria-labelledby="dialog-title" onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="dialog-body">
+        <h2 id="dialog-title" className="dialog-title">{title}</h2>
+        <div className="muted">{children}</div>
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-secondary" onClick={onClose} autoFocus>Batal</button>
+          <button type="button" className="btn btn-danger" onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</button>
+        </div>
+      </div>
+    </dialog>
+  )
 }
 
 const STEPS = ['Tempel kontrak', 'Baca laporan', 'Tanyakan ke HR']

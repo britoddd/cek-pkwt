@@ -139,15 +139,12 @@ export default function Check({ onChecked }: { onChecked: (result: CheckResult) 
       </div>
       <div className="two-col">
         <div className="main stack-lg" style={{ gap: 24 }}>
-          <form className="card card-raised card-accent stack-lg" onSubmit={submit} noValidate aria-label="Periksa kontrak">
+          <form className="check-form stack-lg" onSubmit={submit} noValidate aria-label="Periksa kontrak">
             <div className="field" onDrop={dropPdf}
               onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}>
-              <div className="row-between" style={{ alignItems: 'baseline', gap: '4px 16px' }}>
-                <label htmlFor="kontrak" className="label kicker-label">Teks kontrak</label>
-                <span className="hint">{contract.length.toLocaleString('id-ID')} karakter</span>
-              </div>
-              <textarea id="kontrak" className={`textarea textarea-contract${dragging ? ' is-dragging' : ''}`} rows={16} spellCheck={false}
+              <label htmlFor="kontrak" className="label kicker-label">Teks kontrak</label>
+              <textarea id="kontrak" className={`textarea textarea-contract sheet-input${dragging ? ' is-dragging' : ''}`} rows={16} spellCheck={false}
                 value={contract} onChange={(e) => setContract(e.target.value)} maxLength={MAX_CHARS + 1000}
                 placeholder="Tempel teks kontrak di sini, atau seret file PDF ke sini…" aria-invalid={!!error && !loading} />
             </div>
@@ -191,20 +188,17 @@ export default function Check({ onChecked }: { onChecked: (result: CheckResult) 
               <button type="submit" className="btn btn-highlight btn-lg" disabled={loading}>
                 {loading ? 'Memeriksa…' : <>Periksa kontrak<Icon name="arrowRight" /></>}
               </button>
-              {loading
-                ? <Loading>Membaca setiap klausul dan mencocokkannya dengan pasal. Jangan tutup halaman ini.</Loading>
-                : <span className="hint">Informasi hukum, bukan nasihat hukum. Untuk masalah serius, hubungi LBH atau Disnaker.</span>}
+              {loading && <Loading>Membaca setiap klausul dan mencocokkannya dengan pasal. Jangan tutup halaman ini.</Loading>}
             </div>
           </form>
 
-          <section className="card card-raised stack" aria-labelledby="preview-title">
+          <section className="preview stack" aria-labelledby="preview-title">
             <div className="row-between" style={{ alignItems: 'center', gap: '8px 16px' }}>
               <h2 id="preview-title" className="card-title"><Icon name="eyeOff" />Yang dibaca AI</h2>
               {preview.count > 0 && (
                 <span className="badge sev-ok"><Icon name="circleCheck" size={16} />{preview.count} data pribadi disamarkan</span>
               )}
             </div>
-            <p className="small muted">Pratinjau: data pribadi diganti label sebelum teks dikirim ke model. Data perusahaan (PT, direktur, HRD) dibiarkan.</p>
             <div className="redaction" tabIndex={0} aria-label="Pratinjau teks setelah penyamaran">
               {preview.text || <span className="muted">Teks yang sudah disamarkan akan muncul di sini.</span>}
             </div>
@@ -220,7 +214,7 @@ export default function Check({ onChecked }: { onChecked: (result: CheckResult) 
               <li className="stack-sm" style={{ gap: 2 }}><strong>Kontrak dibaca sebagai data</strong>Kalimat di dalam kontrak yang mencoba memberi perintah ke AI tidak dijalankan dan dilaporkan di bagian Catatan.</li>
             </ul>
           </section>
-          <section className="card card-raised stack" aria-labelledby="cakupan-title">
+          <section className="card stack" aria-labelledby="cakupan-title">
             <h2 id="cakupan-title" className="card-title panel-title">Cakupan pemeriksaan</h2>
             <p className="small muted">Hanya kontrak <strong>PKWT</strong>. Kontrak PKWTT, magang, outsourcing, dan kemitraan belum bisa diperiksa.</p>
             <ul className="chips">{TOPICS.map((t) => <li key={t} className="tag">{t}</li>)}</ul>

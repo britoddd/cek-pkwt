@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import icon from '../../../assets/logos/cekpkwt-logo-icon.svg'
 import { askQuestion } from '../api'
-import { Icon, Loading, Paragraphs } from '../components'
+import { ConfirmDialog, Icon, Loading, Paragraphs } from '../components'
 import { useStoredState } from '../storage'
 
 const SUGGESTIONS = [
@@ -25,6 +25,7 @@ export default function Ask() {
   const [turns, setTurns] = useStoredState<Turn[]>('chat', [])
   const [question, setQuestion] = useState('')
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // Turns restored from storage are shown as-is; only answers arriving in this visit are typed out.
@@ -76,7 +77,6 @@ export default function Ask() {
   }
 
   function clear() {
-    if (!confirm('Hapus percakapan ini dari browser?')) return
     restored.current = 0
     setTurns([])
   }
@@ -84,22 +84,24 @@ export default function Ask() {
   return (
     <div className="container chat-page">
       <section className={`chat-window ${started ? 'is-started' : 'is-empty'}`} aria-labelledby="tanya-title">
-        <header className="chat-header">
-          <img src={icon} alt="" width={36} height={36} />
-          <div className="chat-header-text">
-            <p className="chat-header-title">Asisten Regulasi CekPKWT</p>
-            <p className="chat-header-status">
-              <span className={`status-dot${busy ? ' is-busy' : ''}`} aria-hidden="true" />
-              {busy ? 'Mencari di sumber regulasi…' : 'Menjawab dari pasal yang tersimpan'}
-            </p>
-          </div>
-          {started && !busy && <button type="button" className="btn btn-secondary btn-sm" onClick={clear}>Hapus percakapan</button>}
-        </header>
+        {/* A slim toolbar, not a second header: the site nav already names the page. */}
+        <div className="chat-header">
+          <p className="chat-header-status">
+            <span className={`status-dot${busy ? ' is-busy' : ''}`} aria-hidden="true" />
+            {busy ? 'Mencari jawaban…' : 'Siap'}
+          </p>
+          {started && !busy && (
+            <button type="button" className="link-btn chat-clear" onClick={() => setConfirming(true)}>Hapus percakapan</button>
+          )}
+        </div>
+        <ConfirmDialog open={confirming} title="Hapus percakapan ini?" confirmLabel="Hapus percakapan"
+          onConfirm={clear} onClose={() => setConfirming(false)}>
+          <p>Semua pertanyaan dan jawaban di halaman ini dihapus dari browser. Tindakan ini tidak bisa dibatalkan.</p>
+        </ConfirmDialog>
 
         <div ref={logRef} className="chat-log">
           <div className={started ? 'sr-only' : 'chat-intro'}>
-            <img src={icon} alt="" width={48} height={48} />
-            <h1 id="tanya-title" className="h1" tabIndex={-1}>Tanya aturan PKWT</h1>
+            <h1 id="tanya-title" className="display chat-title" tabIndex={-1}>Tanya <mark className="swipe">aturan</mark> PKWT</h1>
             <p className="muted">Jawaban hanya dari pasal yang tersimpan, selalu dengan sitasi. Kalau tidak ada di sumber, CekPKWT bilang tidak tahu.</p>
           </div>
           {started && (
@@ -108,7 +110,7 @@ export default function Ask() {
                 <div key={i} className="chat">
                   <p className="bubble-user">{t.question}</p>
                   <div className="answer">
-                    <img src={icon} alt="" width={36} height={36} />
+                    <p className="answer-label"><img src={icon} alt="" width={20} height={20} />CekPKWT</p>
                     {t.answer !== undefined ? <Answer text={t.answer} animate={i >= restored.current} />
                       : t.error ? <div className="alert" role="alert" style={{ flex: 1 }}><Icon name="octagonAlert" />{t.error}</div>
                       : <div className="answer-body"><Loading>Mencari di sumber regulasi…</Loading></div>}
@@ -123,24 +125,23 @@ export default function Ask() {
           {unasked.length > 0 && !busy && (
             <div className="stack-sm">
               <span id="saran-label" className={started ? 'sr-only' : 'kicker'} style={{ color: 'var(--color-text-muted)' }}>Coba tanyakan</span>
-              <div role="group" aria-labelledby="saran-label" className={started ? 'suggestions-scroll' : 'row'} style={{ gap: 8 }}>
+              <div role="group" aria-labelledby="saran-label" className={started ? 'suggestions-scroll' : 'suggestion-list'}>
                 {unasked.map((s) => (
-                  <button key={s} type="button" className="suggestion" onClick={() => send(s)}>{s}</button>
+                  <button key={s} type="button" className="suggestion" onClick={() => send(s)}>
+                    {s}{!started && <Icon name="arrowRight" size={18} />}
+                  </button>
                 ))}
               </div>
             </div>
           )}
           <label htmlFor="pertanyaan" className={started ? 'sr-only' : 'label'}>Pertanyaanmu</label>
-          <div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-            <input id="pertanyaan" ref={inputRef} className="input" style={{ flex: '1 1 auto', minWidth: 0, minHeight: 52 }} maxLength={500}
+          <div className="ask-field">
+            <input id="pertanyaan" ref={inputRef} maxLength={500}
               value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Contoh: Berapa lama PKWT boleh diperpanjang?"
-              aria-describedby="pertanyaan-hint" aria-invalid={!!error} />
-            <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>Tanya<Icon name="arrowRight" size={18} /></button>
+              aria-invalid={!!error} />
+            <button type="submit" className="btn btn-primary" disabled={busy}>Tanya<Icon name="arrowRight" size={18} /></button>
           </div>
           {error && <span className="alert" role="alert">{error}</span>}
-          <span id="pertanyaan-hint" className="hint">
-            Satu pertanyaan dalam satu kalimat. Jawaban hanya dari pasal yang tersimpan di basis regulasi CekPKWT.
-          </span>
         </form>
       </section>
     </div>

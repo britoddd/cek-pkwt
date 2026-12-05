@@ -74,15 +74,18 @@ export default function HrEmail({ result, draft, onDraft }: Props) {
   const whatsapp = draft && `https://wa.me/${waNumber(hrPhone)}?text=${encodeURIComponent(body)}`
 
   return (
-    <div className="container page" style={{ gap: 28 }}>
+    <div className="container page">
       <div className="row-between" style={{ alignItems: 'center' }}>
-        <a href="#/laporan" className="btn btn-sm" style={{ paddingInline: 0, color: 'var(--color-primary)' }}><Icon name="arrowLeft" size={18} />Kembali ke laporan</a>
+        <a href="#/laporan" className="btn btn-quiet btn-sm back-link"><Icon name="arrowLeft" size={18} />Kembali ke laporan</a>
         <Steps current={3} />
       </div>
 
-      <div className="stack-sm">
+      <div className="stack-sm" style={{ gap: 6 }}>
         <h1 className="h1" tabIndex={-1}>Draf pertanyaan untuk HR</h1>
-        <p className="muted measure">{findings.length} temuan dari laporanmu, ditulis ulang jadi pertanyaan yang sopan dan tidak menuduh.</p>
+        <p className="muted measure">
+          {findings.length} temuan dari laporanmu, ditulis ulang jadi pertanyaan yang sopan dan tidak menuduh. Draf ini belum
+          dikirim ke siapa pun: tinjau, edit, lalu kirim sendiri.
+        </p>
       </div>
 
       {error && (
@@ -95,77 +98,59 @@ export default function HrEmail({ result, draft, onDraft }: Props) {
       {!draft && !error && <Loading>Menyusun draf email dari temuan di laporanmu…</Loading>}
 
       {draft && (
-        <>
-          <div className="banner" role="status">
-            <Icon name="info" size={22} />
-            <strong>Teks email siap disalin</strong>
-            <span>Draf ini belum dikirim ke siapa pun. Tinjau, edit, lalu kirim sendiri lewat email atau WhatsApp.</span>
-          </div>
+        <div className="two-col">
+          {/* The email itself, set as a letter: address and subject lines on top, the body below. */}
+          <section className="main stack" aria-label="Email">
+            <div className="letter">
+              <div className="letter-line">
+                <label htmlFor="hr-email">Kepada</label>
+                <input id="hr-email" type="email" autoComplete="off" placeholder="hr@perusahaan.co.id (opsional)"
+                  value={hrEmail} onChange={(e) => setHrEmail(e.target.value)} />
+              </div>
+              <div className="letter-line">
+                <label htmlFor="subjek">Subjek</label>
+                <input id="subjek" value={draft.subject} onChange={(e) => onDraft({ ...draft, subject: e.target.value })} />
+              </div>
+              <label htmlFor="isi-email" className="sr-only">Isi email</label>
+              <textarea id="isi-email" className="letter-body" rows={16} value={body}
+                onChange={(e) => editBody(e.target.value)} aria-describedby="isi-hint" />
+            </div>
+            {body.includes(NAME) && <p id="isi-hint" className="hint"><mark className="mono">{NAME}</mark> Isi namamu di panel kanan, atau ganti sebelum mengirim.</p>}
+          </section>
 
-          <div className="two-col">
-            <section className="main card card-raised card-accent stack-lg" aria-label="Email">
+          <aside className="aside" aria-label="Kirim">
+            <section className="card send-card" aria-labelledby="kirim-title">
+              <h2 id="kirim-title" className="card-title panel-title">Kirim sendiri</h2>
               <div className="field">
                 <label htmlFor="nama" className="label">Nama kamu</label>
                 <input id="nama" className="input" autoComplete="name" placeholder="Nama lengkap"
-                  value={name} onChange={(e) => setName(e.target.value)} aria-describedby="nama-hint" />
-                <span id="nama-hint" className="hint">Otomatis mengisi <mark className="mono">{NAME}</mark> di isi email. Tidak dikirim ke server CekPKWT.</span>
+                  value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              <div className="field">
-                <label htmlFor="hr-email" className="label">Email HR <span className="muted" style={{ fontWeight: 500 }}>(opsional)</span></label>
-                <div className="send-row">
-                  <input id="hr-email" type="email" className="input" autoComplete="off" placeholder="hr@perusahaan.co.id"
-                    value={hrEmail} onChange={(e) => setHrEmail(e.target.value)} aria-describedby="hr-email-hint" />
-                  <a href={gmail ?? undefined} target="_blank" rel="noopener noreferrer" className="btn btn-primary"><Icon name="mail" />Buka di Gmail</a>
-                </div>
-                <span id="hr-email-hint" className="hint">Hanya dipakai untuk membuka Gmail. Tidak dikirim ke server CekPKWT.</span>
-              </div>
-              <div className="field">
+              <CopyButton text={`Subjek: ${draft.subject}\n\n${body}`} label="Salin teks email" className="btn btn-highlight" />
+              <a href={gmail ?? undefined} target="_blank" rel="noopener noreferrer" className="btn btn-gmail"><Icon name="mail" size={18} />Buka di Gmail</a>
+              <div className="field send-wa">
                 <label htmlFor="hr-wa" className="label">WhatsApp HR <span className="muted" style={{ fontWeight: 500 }}>(opsional)</span></label>
-                <div className="send-row">
-                  <input id="hr-wa" type="tel" inputMode="tel" className="input" autoComplete="off" placeholder="0812 3456 7890"
-                    value={hrPhone} onChange={(e) => setHrPhone(e.target.value)} aria-describedby="hr-wa-hint" />
-                  <a href={whatsapp ?? undefined} target="_blank" rel="noopener noreferrer" className="btn btn-primary"><Icon name="messageCircle" />Kirim lewat WhatsApp</a>
-                </div>
-                <span id="hr-wa-hint" className="hint">Kosongkan untuk memilih kontak di WhatsApp. Tidak dikirim ke server CekPKWT.</span>
+                <input id="hr-wa" type="tel" inputMode="tel" className="input" autoComplete="off" placeholder="0812 3456 7890"
+                  value={hrPhone} onChange={(e) => setHrPhone(e.target.value)} />
+                <a href={whatsapp ?? undefined} target="_blank" rel="noopener noreferrer" className="btn btn-whatsapp"><Icon name="messageCircle" size={18} />Kirim lewat WhatsApp</a>
               </div>
-              <div className="field">
-                <label htmlFor="subjek" className="label">Subjek</label>
-                <input id="subjek" className="input" value={draft.subject} onChange={(e) => onDraft({ ...draft, subject: e.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor="isi-email" className="label">Isi email</label>
-                <textarea id="isi-email" className="textarea" rows={18} value={body}
-                  onChange={(e) => editBody(e.target.value)} aria-describedby="isi-hint" />
-                {body.includes(NAME) && <span id="isi-hint" className="hint"><mark className="mono">{NAME}</mark> Isi namamu di atas, atau ganti sebelum mengirim.</span>}
-              </div>
-              <div className="row">
-                <CopyButton text={`Subjek: ${draft.subject}\n\n${body}`} label="Salin teks" className="btn btn-secondary btn-lg" />
-              </div>
+              <p className="hint send-note"><Icon name="lock" size={14} />CekPKWT tidak pernah mengirim pesan. Nama dan kontak HR tidak dikirim ke server kami.</p>
             </section>
 
-            <aside className="aside" aria-label="Tips">
-              <section className="card card-raised stack" aria-labelledby="tips-title">
-                <h2 id="tips-title" className="card-title">Sebelum mengirim</h2>
-                <ol className="stack small" style={{ listStyle: 'none', padding: 0 }}>
-                  {[
-                    ['Bertanya, bukan menuduh', 'Pakai kalimat tanya. Hindari kata seperti “ilegal” atau “melanggar”.'],
-                    ['Simpan jawabannya', 'Minta penjelasan tertulis dan simpan balasan HR bersama draf kontrakmu.'],
-                    ['Belum jelas? Cari pendampingan', 'Hubungi LBH atau Dinas Tenaga Kerja setempat sebelum tanda tangan.'],
-                  ].map(([title, text], i) => (
-                    <li key={title} style={{ display: 'flex', gap: 12 }}>
-                      <span className="step-dot accent" style={{ width: 26, height: 26, fontSize: 13 }} aria-hidden="true">{i + 1}</span>
-                      <span><strong style={{ display: 'block', fontSize: 15 }}>{title}</strong><span className="muted">{text}</span></span>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-              <section className="card-sunken stack-sm" aria-labelledby="kirim-title">
-                <h2 id="kirim-title" className="card-title" style={{ fontSize: 17 }}><Icon name="lock" />Kenapa tidak terkirim otomatis?</h2>
-                <p className="small muted">CekPKWT tidak pernah mengirim email. Kamu yang memutuskan isi, waktu, dan tujuannya.</p>
-              </section>
-            </aside>
-          </div>
-        </>
+            <section className="card stack-sm" aria-labelledby="tips-title">
+              <h2 id="tips-title" className="card-title panel-title">Sebelum mengirim</h2>
+              <ol className="tips">
+                {[
+                  ['Bertanya, bukan menuduh', 'Pakai kalimat tanya. Hindari kata seperti “ilegal” atau “melanggar”.'],
+                  ['Simpan jawabannya', 'Minta penjelasan tertulis dan simpan balasan HR bersama draf kontrakmu.'],
+                  ['Belum jelas? Cari pendampingan', 'Hubungi LBH atau Dinas Tenaga Kerja setempat sebelum tanda tangan.'],
+                ].map(([title, text]) => (
+                  <li key={title}><strong>{title}</strong><span className="muted">{text}</span></li>
+                ))}
+              </ol>
+            </section>
+          </aside>
+        </div>
       )}
     </div>
   )
